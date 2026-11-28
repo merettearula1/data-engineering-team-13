@@ -60,7 +60,7 @@ models:
         description: "Transport mode reported by the API."
 
   - name: silver_stop_events
-    description: "Stop times per trip from the stop-times API. One row = one stop of one trip on one service date, as seen in one poll. Not unique per stop: gold picks the latest real-time observation per (service_date, trip_id, stop_index)."
+    description: "Stop times per trip from the stop-times API. One row = one stop of one real trip on one service date, as seen in one poll. Not unique per stop: gold picks the latest real-time observation per (service_date, trip_id, stop_index)."
     columns:
       - name: service_date
         description: "Service day the trip belongs to. For trips running past midnight this is the day the trip started, not the calendar day of the arrival."
