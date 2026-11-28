@@ -1,4 +1,7 @@
 -- Silver: stop events. One row = one stop of one trip on one service date, as seen in one poll.
+-- Only trips that actually ran: the stop-times API returns every trip of all 5 service
+-- calendars stamped with today's date, so ~4.4x more trips than operated. A trip counts as
+-- run if it has at least one GPS ping (silver_live_positions) on the same service date.
 -- Not unique per stop: gold picks the latest real-time observation per (service_date, trip_id, stop_index).
 WITH responses AS (
     SELECT id                                    AS bronze_id,
@@ -61,3 +64,9 @@ FROM ranked AS e
 LEFT JOIN {{ ref('silver_trips') }} AS t
        ON t.trip_id = e.trip_id
 WHERE e.copy_nr = 1
+    AND exists (
+        SELECT 1
+        FROM {{ref('silver_live_positions')}} as l
+        WHERE l.trip_id = e.trip_id
+            AND l.service_date = e.service_date
+    )
