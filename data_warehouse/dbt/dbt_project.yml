@@ -11,11 +11,9 @@ test-paths: ["tests"]
 
 models:
   tartu_transit:
-
     silver:
       +schema: silver
       +materialized: view
-
     gold:
       +schema: gold
       +materialized: table
