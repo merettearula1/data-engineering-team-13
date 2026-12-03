@@ -30,29 +30,36 @@ with DAG(
         "start_date": Param(
             None,
             type=["null", "string"],
-            description="Load data from this date onwards (YYYY-MM-DD). Empty = today and yesterday.",
+            description="Load data from this date up to yesterday (YYYY-MM-DD). Empty = the day before the run.",
         ),
     },
     tags=["tartu", "bronze"],
 ) as dag:
 
     @task
-    def resolve_date_range(**context) -> tuple[str, str | None]:
+    def resolve_date_range(**context) -> tuple[str, str]:
+        # Never load today: the source is still appending to today's files, so they no longer
+        # match the manifest's size and checksum by the time they are downloaded.
+        yesterday = pendulum.now(LOCAL_TZ).subtract(days=1).to_date_string()
         start_date = context["params"].get("start_date")
         if start_date:
-            return start_date, None
-        logical_date = context["logical_date"]
+            if start_date > yesterday:
+                raise ValueError(f"start_date {start_date} is after yesterday ({yesterday}); "
+                                 "today's files are still being written")
+            return start_date, yesterday
+        # Manual runs can be triggered without a logical date (Airflow 3): treat them as "now".
+        logical_date = context.get("logical_date") or pendulum.now(LOCAL_TZ)
         return (
             logical_date.subtract(days=1).to_date_string(),
-            logical_date.to_date_string(),
+            min(logical_date.to_date_string(), yesterday),
         )
 
     @task(retries=3, retry_delay=pendulum.duration(minutes=1))
-    def ingest_weather(date_range: tuple[str, str | None]) -> dict:
+    def ingest_weather(date_range: tuple[str, str]) -> dict:
         return ingest(start_date=date_range[0], end_date=date_range[1], datasets={"weather"})
 
     @task(retries=3, retry_delay=pendulum.duration(minutes=1))
-    def ingest_bus(date_range: tuple[str, str | None]) -> dict:
+    def ingest_bus(date_range: tuple[str, str]) -> dict:
         return ingest(start_date=date_range[0], end_date=date_range[1], datasets=BUS_DATASETS)
 
     @task(outlets=[BRONZE_ASSET])
